@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I Ching – A Moment of Change</title>
+<meta name="description" content="An I Ching reflection clock that shows one of the 64 hexagrams each minute, with its meaning and a reflection question, plus a Mei Hua Yi Shu time-based casting tool.">
+<meta property="og:title" content="I Ching – A Moment of Change · 易经 · 时变">
+<meta property="og:description" content="A reflection clock rotating through the 64 hexagrams, one per minute. Build #1 of the Reflection Clocks series.">
+<style>
+:root {
+  --paper:#f5f0e6; --card:#fffdf8; --ink:#29271f;
+  --muted:#777264; --gold:#9a7945; --line:#ded5c4;
+  --dark:#343b32;
+}
+* { box-sizing:border-box }
+body {
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:Georgia,"Noto Serif",serif; line-height:1.55;
+}
+header {
+  text-align:center; padding:36px 18px 24px;
+  background:var(--dark); color:#f8f1e4;
+}
+header h1 { font-size:clamp(25px,5vw,38px); margin:0 0 5px; font-weight:normal }
+header p { margin:0; color:#d8d0bd; font-size:14px }
+nav {
+  display:flex; justify-content:center; gap:8px; flex-wrap:wrap;
+  padding:16px; border-bottom:1px solid var(--line);
+}
+button, input, select { font:inherit }
+nav button, .action {
+  border:1px solid var(--gold); background:transparent; color:var(--ink);
+  padding:10px 16px; cursor:pointer; border-radius:5px;
+}
+nav button.active, .action.primary {
+  background:var(--dark); color:white; border-color:var(--dark);
+}
+main { max-width:900px; margin:25px auto; padding:0 16px 50px }
+.panel { display:none }
+.panel.active { display:block }
+.card {
+  background:var(--card); border:1px solid var(--line);
+  border-radius:9px; padding:22px; margin:16px 0;
+  box-shadow:0 3px 12px #4a3b1b0a;
+}
+.eyebrow {
+  color:var(--gold); text-transform:uppercase; letter-spacing:2px;
+  font:11px Arial,sans-serif; margin-bottom:8px;
+}
+.clock { text-align:center; padding:28px 12px }
+.time { font:clamp(34px,8vw,58px) Arial,sans-serif; letter-spacing:2px }
+.date { color:var(--muted); margin:5px 0 22px }
+.glyph { font-size:76px; line-height:1.2; color:var(--gold); margin:8px }
+.hexname { font-size:26px; margin:5px 0 }
+.chinese { color:var(--gold); font-size:21px }
+.subtle { color:var(--muted); font-size:14px }
+.progress { height:5px; background:#e8e0d1; border-radius:9px; overflow:hidden; margin:18px auto 8px; max-width:340px }
+.progress > div { height:100%; background:var(--gold); width:0 }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px }
+.field label { display:block; font-size:14px; margin-bottom:5px; color:var(--muted) }
+.field input, .field select {
+  width:100%; padding:11px; border:1px solid var(--line);
+  background:white; border-radius:5px; color:var(--ink);
+}
+.action { margin-top:14px }
+.result-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px }
+.result { background:#f7f2e8; border:1px solid var(--line); border-radius:7px; padding:16px; text-align:center }
+.result .glyph { font-size:48px; margin:0 }
+.result h3 { font-size:18px; font-weight:normal; margin:4px 0 }
+.result p { margin:4px 0; font-size:13px; color:var(--muted) }
+.lines { display:flex; flex-direction:column-reverse; gap:6px; max-width:180px; margin:14px auto }
+.line { height:9px; display:flex; justify-content:space-between; gap:18px }
+.line span { display:block; background:var(--ink); height:9px; flex:1; border-radius:2px }
+.line.broken span:first-child, .line.broken span:last-child { background:var(--ink) }
+.line.broken span:nth-child(2) { background:transparent }
+.line .gap { background:transparent }
+h2 { font-weight:normal; font-size:24px; margin-top:0 }
+h3 { font-weight:normal }
+hr { border:0; border-top:1px solid var(--line); margin:20px 0 }
+.note { font-size:13px; color:var(--muted) }
+footer { text-align:center; color:var(--muted); font-size:12px; padding:20px }
+footer a { color:var(--gold) }
+.hidden { display:none }
+</style>
+</head>
+<body>
+<header>
+  <h1>I Ching – A Moment of Change</h1>
+  <div style="font-size:21px">易经 · 时变</div>
+  <p>A reflection clock and a traditional time-based reading</p>
+</header>
+
+<nav>
+  <button class="active" data-tab="clock">Reflection Clock</button>
+  <button data-tab="mei">Mei Hua Yi Shu</button>
+  <button data-tab="guide">Method & Guide</button>
+</nav>
+
+<main>
+<section id="clock" class="panel active">
+  <div class="card clock">
+    <div class="eyebrow">The present moment · Singapore time</div>
+    <div class="time" id="clockTime">--:--:--</div>
+    <div class="date" id="clockDate">Loading date…</div>
+    <div class="glyph" id="clockGlyph">䷀</div>
+    <div class="hexname" id="clockName">The Creative</div>
+    <div class="chinese" id="clockChinese">乾为天</div>
+    <p class="subtle" id="clockNumber">Hexagram 1 of 64</p>
+    <div class="progress"><div id="minuteProgress"></div></div>
+    <div class="subtle" id="nextChange">Next reflection in 60 seconds</div>
+  </div>
+
+  <div class="card">
+    <div class="eyebrow">Traditional reference</div>
+    <h2 id="clockTraditional">乾 · The Creative</h2>
+    <p id="clockMeaning">Creative force, initiative and strength.</p>
+    <hr>
+    <div class="eyebrow">Modern reflection</div>
+    <p id="clockReflection">Where can you act with clarity and purpose today?</p>
+    <p class="note">This clock rotates through the 64 hexagrams in King Wen order. It is a reflection aid, not a traditional divination method.</p>
+  </div>
+</section>
+
+<section id="mei" class="panel">
+  <div class="card">
+    <div class="eyebrow">梅花易数 · Time-based casting</div>
+    <h2>Enter the lunar date and hour</h2>
+    <p class="subtle">Enter the lunar year branch, lunar month, lunar day and hour branch. This version does not automatically convert Gregorian dates into the Chinese lunar calendar.</p>
+    <div class="grid">
+      <div class="field">
+        <label for="yearBranch">Lunar year Earthly Branch</label>
+        <select id="yearBranch">
+          <option value="1">子 · Zi (Rat)</option>
+          <option value="2">丑 · Chou (Ox)</option>
+          <option value="3">寅 · Yin (Tiger)</option>
+          <option value="4">卯 · Mao (Rabbit)</option>
+          <option value="5">辰 · Chen (Dragon)</option>
+          <option value="6">巳 · Si (Snake)</option>
+          <option value="7" selected>午 · Wu (Horse)</option>
+          <option value="8">未 · Wei (Goat)</option>
+          <option value="9">申 · Shen (Monkey)</option>
+          <option value="10">酉 · You (Rooster)</option>
+          <option value="11">戌 · Xu (Dog)</option>
+          <option value="12">亥 · Hai (Pig)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="lunarMonth">Lunar month (1–12)</label>
+        <input id="lunarMonth" type="number" min="1" max="12" value="3">
+      </div>
+      <div class="field">
+        <label for="lunarDay">Lunar day (1–30)</label>
+        <input id="lunarDay" type="number" min="1" max="30" value="15">
+      </div>
+      <div class="field">
+        <label for="hourBranch">Hour Earthly Branch</label>
+        <select id="hourBranch">
+          <option value="1">子 · Zi (23:00–00:59)</option>
+          <option value="2">丑 · Chou (01:00–02:59)</option>
+          <option value="3">寅 · Yin (03:00–04:59)</option>
+          <option value="4">卯 · Mao (05:00–06:59)</option>
+          <option value="5" selected>辰 · Chen (07:00–08:59)</option>
+          <option value="6">巳 · Si (09:00–10:59)</option>
+          <option value="7">午 · Wu (11:00–12:59)</option>
+          <option value="8">未 · Wei (13:00–14:59)</option>
+          <option value="9">申 · Shen (15:00–16:59)</option>
+          <option value="10">酉 · You (17:00–18:59)</option>
+          <option value="11">戌 · Xu (19:00–20:59)</option>
+          <option value="12">亥 · Hai (21:00–22:59)</option>
+        </select>
+      </div>
+    </div>
+    <button class="action primary" id="castButton">Calculate hexagrams · 起卦</button>
+    <p class="note" id="castError" role="alert" style="color:#a33"></p>
+    <p class="note">The selected hour branch is used directly. For this version, Zi hour is treated as one branch; the day-boundary convention is not automatically resolved.</p>
+  </div>
+
+  <div id="meiResults" class="hidden">
+    <div class="card">
+      <div class="eyebrow">Calculation</div>
+      <p id="calculationText"></p>
+      <p class="note" id="trigramText"></p>
+    </div>
+    <div class="card">
+      <div class="eyebrow">The three hexagrams</div>
+      <div class="result-grid" id="hexResults"></div>
+    </div>
+    <div class="card">
+      <div class="eyebrow">Moving line · 动爻</div>
+      <h2 id="movingLineTitle"></h2>
+      <p id="movingLineText"></p>
+      <hr>
+      <div class="eyebrow">Reading the relationship</div>
+      <p id="relationshipText"></p>
+      <p class="note">The moving line is counted from the bottom upward. This is a calculation, not a prediction or certainty about future events.</p>
+    </div>
+  </div>
+</section>
+
+<section id="guide" class="panel">
+  <div class="card">
+    <div class="eyebrow">Calculation convention</div>
+    <h2>Mei Hua Yi Shu · 梅花易数</h2>
+    <p>This implementation uses one commonly described time-based convention:</p>
+    <ol>
+      <li>Upper trigram = year branch number + lunar month + lunar day, divided by 8.</li>
+      <li>Lower trigram = year branch number + lunar month + lunar day + hour branch number, divided by 8.</li>
+      <li>Moving line = the same total divided by 6.</li>
+      <li>A remainder of zero is interpreted as 8 for a trigram and 6 for a moving line.</li>
+      <li>The changed hexagram is formed by changing the selected line.</li>
+      <li>The mutual hexagram uses original lines 2, 3, 4 for its lower trigram and lines 3, 4, 5 for its upper trigram.</li>
+    </ol>
+    <hr>
+    <h3>Earlier Heaven trigram numbers · 先天八卦</h3>
+    <div class="grid">
+      <div>1 · 乾 Qian ☰ · Heaven</div>
+      <div>2 · 兑 Dui ☱ · Lake</div>
+      <div>3 · 离 Li ☲ · Fire</div>
+      <div>4 · 震 Zhen ☳ · Thunder</div>
+      <div>5 · 巽 Xun ☴ · Wind</div>
+      <div>6 · 坎 Kan ☵ · Water</div>
+      <div>7 · 艮 Gen ☶ · Mountain</div>
+      <div>8 · 坤 Kun ☷ · Earth</div>
+    </div>
+    <hr>
+    <h3>Important interpretation note</h3>
+    <p>Different Mei Hua Yi Shu lineages may use different conventions, particularly around date conversion, Zi-hour boundaries and interpretation. This app documents its chosen calculation rather than claiming it is the only valid method.</p>
+  </div>
+</section>
+</main>
+<footer>
+  易经 · 时变 — A moment for reflection, awareness and change.<br>
+  Build #1 of the Reflection Clocks series by Alan How · <a href="https://github.com/flowstarts2020">github.com/flowstarts2020</a>
+</footer>
+
+<script>
+const readings = [
+["The Creative","乾为天","乾","Creative force, initiative and strength.","Where can you act with clarity and purpose?"],
+["The Receptive","坤为地","坤","Receptivity, support and patient endurance.","What would improve if you listened before acting?"],
+["Difficulty at the Beginning","水雷屯","屯","Growth begins amid uncertainty and difficulty.","What first step can make a difficult beginning manageable?"],
+["Youthful Folly","山水蒙","蒙","Learning through questions, guidance and experience.","What do you need to learn before moving forward?"],
+["Waiting","水天需","需","Patience and preparation before the right moment.","What is worth preparing for rather than forcing?"],
+["Conflict","天水讼","讼","Disagreement calls for perspective and restraint.","What outcome matters more than winning an argument?"],
+["The Army","地水师","师","Discipline, organisation and shared responsibility.","Are roles and responsibilities clear to everyone?"],
+["Holding Together","水地比","比","Connection, trust and mutual support.","Which relationships deserve greater attention?"],
+["Small Taming","风天小畜","小畜","Small restraints and gradual accumulation.","What small improvement can you sustain?"],
+["Treading","天泽履","履","Careful conduct and respect for boundaries.","Where should you proceed with greater care?"],
+["Peace","地天泰","泰","Harmony, cooperation and balanced exchange.","What is working well that you should protect?"],
+["Standstill","天地否","否","Stagnation and blocked communication.","What is preventing information or progress from flowing?"],
+["Fellowship","天火同人","同人","Cooperation through shared purpose.","Who needs to be brought into the conversation?"],
+["Great Possession","火天大有","大有","Abundance, capability and stewardship.","How will you use the resources available responsibly?"],
+["Modesty","地山谦","谦","Humility, balance and quiet competence.","Where could humility strengthen your leadership?"],
+["Enthusiasm","雷地豫","豫","Motivation and collective momentum.","Is enthusiasm supported by a practical plan?"],
+["Following","泽雷随","随","Adaptation and knowing what is worth following.","What deserves your attention, and what is distraction?"],
+["Work on the Decayed","山风蛊","蛊","Repairing accumulated problems and neglect.","What old issue needs to be addressed properly?"],
+["Approach","地泽临","临","Engagement, guidance and approaching opportunity.","How can you engage before a problem grows?"],
+["Contemplation","风地观","观","Observation, perspective and thoughtful review.","What might you notice by stepping back?"],
+["Biting Through","火雷噬嗑","噬嗑","Resolving obstacles through decisive action.","What issue needs a clear decision?"],
+["Grace","山火贲","贲","Presentation, form and substance.","Does the presentation reflect the real quality of the work?"],
+["Splitting Apart","山地剥","剥","Decline, erosion and the need to preserve essentials.","What foundation should you protect?"],
+["Return","地雷复","复","Renewal, return and a new beginning.","What useful habit or principle should you return to?"],
+["Innocence","天雷无妄","无妄","Sincerity, natural action and freedom from pretence.","Are your actions aligned with your real intentions?"],
+["Great Taming","山天大畜","大畜","Accumulating knowledge and disciplined strength.","What capability should you develop patiently?"],
+["Nourishment","山雷颐","颐","What we consume, communicate and nurture.","What are you feeding through your daily choices?"],
+["Great Exceeding","泽风大过","大过","Exceptional pressure and the need for structural support.","Is the current load sustainable?"],
+["The Abysmal","坎为水","坎","Repeated challenges and maintaining inner integrity.","What steady practice helps you navigate uncertainty?"],
+["The Clinging","离为火","离","Clarity, illumination and dependence on sound foundations.","What facts would bring greater clarity?"],
+["Influence","泽山咸","咸","Mutual influence, attraction and responsiveness.","How are you influencing the people around you?"],
+["Duration","雷风恒","恒","Consistency, commitment and continuity.","What deserves consistent effort over time?"],
+["Retreat","天山遁","遁","Strategic withdrawal and preserving strength.","Would stepping back create a better opportunity?"],
+["Great Power","雷天大壮","大壮","Strength and the responsibility to use it wisely.","Are you exercising strength with restraint?"],
+["Progress","火地晋","晋","Advancement, recognition and gradual progress.","What progress should be made visible?"],
+["Darkening of the Light","地火明夷","明夷","Protecting insight during difficult circumstances.","How can you preserve sound judgement under pressure?"],
+["The Family","风火家人","家人","Roles, relationships and responsibilities.","Are expectations clear within your team or family?"],
+["Opposition","火泽睽","睽","Differences in perspective and divided interests.","Can you understand the other perspective without surrendering your principles?"],
+["Obstruction","水山蹇","蹇","Obstacles that call for reassessment and support.","What alternative route is available?"],
+["Deliverance","雷水解","解","Release, resolution and easing of tension.","What can be resolved by removing unnecessary pressure?"],
+["Decrease","山泽损","损","Reduction, sacrifice and simplifying.","What can you remove to focus on what matters?"],
+["Increase","风雷益","益","Growth, contribution and beneficial change.","Where can a small contribution create wider value?"],
+["Breakthrough","泽天夬","夬","A necessary decision and clear communication.","What needs to be said clearly and responsibly?"],
+["Coming to Meet","天风姤","姤","An unexpected encounter or influence.","What new influence needs careful evaluation?"],
+["Gathering Together","泽地萃","萃","Bringing people and resources together.","Are the right people aligned around the objective?"],
+["Pushing Upward","地风升","升","Steady progress through effort and support.","What is the next realistic step upward?"],
+["Oppression","泽水困","困","Pressure, limitation and inner resilience.","What can you control when circumstances are difficult?"],
+["The Well","水风井","井","Shared resources and dependable foundations.","Is the underlying system maintained for everyone?"],
+["Revolution","泽火革","革","Transformation and change at the right time.","What evidence shows that change is necessary?"],
+["The Cauldron","火风鼎","鼎","Nourishment, renewal and developing capability.","What should be strengthened for the long term?"],
+["The Arousing","震为雷","震","Shock, awakening and renewed awareness.","What warning or signal should you take seriously?"],
+["Keeping Still","艮为山","艮","Stillness, boundaries and self-restraint.","Where would a pause improve your judgement?"],
+["Development","风山渐","渐","Gradual development and orderly progress.","What needs time to mature?"],
+["The Marrying Maiden","雷泽归妹","归妹","Relationships, timing and understanding one's position.","Are expectations and commitments aligned?"],
+["Abundance","雷火丰","丰","Fullness, visibility and the temporary nature of peak conditions.","How will you prepare for what follows success?"],
+["The Wanderer","火山旅","旅","Adaptability and conduct away from familiar ground.","What should remain constant while circumstances change?"],
+["The Gentle","巽为风","巽","Gradual influence, flexibility and persistence.","How can consistent communication influence the outcome?"],
+["The Joyous","兑为泽","兑","Joy, openness and meaningful exchange.","Does the conversation build trust and understanding?"],
+["Dispersion","风水涣","涣","Dissolving barriers and restoring connection.","What is causing people to become disconnected?"],
+["Limitation","水泽节","节","Boundaries, discipline and sustainable limits.","Which boundary would make the situation healthier?"],
+["Inner Truth","风泽中孚","中孚","Trust, sincerity and integrity.","What would make your words and actions more trustworthy?"],
+["Small Exceeding","雷山小过","小过","Attention to detail and modest action.","What small detail should not be overlooked?"],
+["After Completion","水火既济","既济","Completion, order and the need for continued vigilance.","What must be monitored after completion?"],
+["Before Completion","火水未济","未济","An unfinished transition and the need for care.","What remains unresolved before you move on?"]
+];
+
+const trigram = {
+  1:{name:"Qian · 乾",symbol:"☰",lines:[1,1,1],element:"Metal"},
+  2:{name:"Dui · 兑",symbol:"☱",lines:[1,1,0],element:"Metal"},
+  3:{name:"Li · 离",symbol:"☲",lines:[1,0,1],element:"Fire"},
+  4:{name:"Zhen · 震",symbol:"☳",lines:[1,0,0],element:"Wood"},
+  5:{name:"Xun · 巽",symbol:"☴",lines:[0,1,1],element:"Wood"},
+  6:{name:"Kan · 坎",symbol:"☵",lines:[0,1,0],element:"Water"},
+  7:{name:"Gen · 艮",symbol:"☶",lines:[0,0,1],element:"Earth"},
+  8:{name:"Kun · 坤",symbol:"☷",lines:[0,0,0],element:"Earth"}
+};
+
+// King Wen order, represented as [upper trigram, lower trigram].
+const kingWen = [
+[1,1],[8,8],[6,4],[7,6],[6,1],[1,6],[8,6],[6,8],
+[5,1],[1,2],[8,1],[1,8],[1,3],[3,1],[8,7],[4,8],
+[2,4],[7,5],[8,2],[5,8],[3,4],[7,3],[7,8],[8,4],
+[1,4],[7,1],[7,4],[2,5],[6,6],[3,3],[2,7],[4,5],
+[1,7],[4,1],[3,8],[8,3],[5,3],[3,2],[6,7],[4,6],
+[7,2],[5,4],[2,1],[1,5],[2,8],[8,5],[2,6],[6,5],
+[2,3],[3,5],[4,4],[7,7],[5,7],[4,2],[4,3],[3,7],
+[5,5],[2,2],[5,6],[6,2],[5,2],[4,7],[6,3],[3,6]
+];
+
+// Each hexagram is indexed by its six lines, bottom line first.
+const binaryToIndex = new Map();
+kingWen.forEach((pair, i) => {
+  const bits = [...trigram[pair[1]].lines, ...trigram[pair[0]].lines].join("");
+  if (!binaryToIndex.has(bits)) binaryToIndex.set(bits, i);
+});
+function indexForLines(lines) {
+  return binaryToIndex.get(lines.join("")) ?? -1;
+}
+function hexInfo(lines) {
+  const i = indexForLines(lines);
+  if (i < 0) return {i:-1, reading:["Unknown","未知","?","Hexagram mapping unavailable.",""]};
+  return {i, reading:readings[i]};
+}
+function glyph(i) {
+  return i >= 0 ? String.fromCodePoint(0x4DC0 + i) : "—";
+}
+function drawLines(lines) {
+  return `<div class="lines">${lines.map((v,i) =>
+    v ? `<div class="line"><span></span></div>` :
+    `<div class="line broken"><span></span><span></span></div>`
+  ).join("")}</div>`;
+}
+function hexCard(title, lines) {
+  const h = hexInfo(lines), r = h.reading;
+  return `<div class="result">
+    <div class="eyebrow">${title}</div>
+    <div class="glyph">${glyph(h.i)}</div>
+    <h3>${r[0]}</h3><div class="chinese">${r[1]}</div>
+    <p>Hexagram ${h.i+1} of 64</p>
+    ${drawLines(lines)}
+    <p>${r[3]}</p>
+  </div>`;
+}
+
+function updateClock() {
+  const now = new Date();
+  const time = new Intl.DateTimeFormat("en-SG", {
+    timeZone:"Asia/Singapore", hour:"2-digit", minute:"2-digit",
+    second:"2-digit", hour12:false
+  }).format(now);
+  const date = new Intl.DateTimeFormat("en-SG", {
+    timeZone:"Asia/Singapore", weekday:"long", day:"numeric",
+    month:"long", year:"numeric"
+  }).format(now);
+  document.getElementById("clockTime").textContent = time;
+  document.getElementById("clockDate").textContent = date;
+
+  const minuteNumber = Math.floor(now.getTime()/60000);
+  const i = ((minuteNumber % 64)+64)%64;
+  const r = readings[i];
+  document.getElementById("clockGlyph").textContent = glyph(i);
+  document.getElementById("clockName").textContent = r[0];
+  document.getElementById("clockChinese").textContent = r[1];
+  document.getElementById("clockNumber").textContent = `Hexagram ${i+1} of 64 · King Wen sequence`;
+  document.getElementById("clockTraditional").textContent = `${r[2]} · ${r[0]}`;
+  document.getElementById("clockMeaning").textContent = r[3];
+  document.getElementById("clockReflection").textContent = r[4];
+
+  const seconds = now.getSeconds();
+  document.getElementById("minuteProgress").style.width = `${seconds/60*100}%`;
+  document.getElementById("nextChange").textContent =
+    `Next reflection in ${59-seconds} seconds`;
+}
+setInterval(updateClock,1000);
+updateClock();
+
+document.querySelectorAll("nav button").forEach(button => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+    button.classList.add("active");
+    document.getElementById(button.dataset.tab).classList.add("active");
+  });
+});
+
+document.getElementById("castButton").addEventListener("click", () => {
+  const y = Number(document.getElementById("yearBranch").value);
+  const m = Number(document.getElementById("lunarMonth").value);
+  const d = Number(document.getElementById("lunarDay").value);
+  const h = Number(document.getElementById("hourBranch").value);
+
+  if (!Number.isInteger(m) || m<1 || m>12 ||
+      !Number.isInteger(d) || d<1 || d>30) {
+    document.getElementById("castError").textContent = "Please enter a lunar month from 1–12 and a lunar day from 1–30.";
+    return;
+  }
+
+  document.getElementById("castError").textContent = "";
+  const totalUpper = y+m+d;
+  const totalAll = y+m+d+h;
+  const upperNo = totalUpper%8 || 8;
+  const lowerNo = totalAll%8 || 8;
+  const moving = totalAll%6 || 6;
+
+  const original = [
+    ...trigram[lowerNo].lines,
+    ...trigram[upperNo].lines
+  ];
+  const changed = [...original];
+  changed[moving-1] = changed[moving-1] ? 0 : 1;
+
+  const mutual = [
+    original[1],original[2],original[3],
+    original[2],original[3],original[4]
+  ];
+
+  const originalInfo = hexInfo(original);
+  const mutualInfo = hexInfo(mutual);
+  const changedInfo = hexInfo(changed);
+
+  document.getElementById("calculationText").textContent =
+    `Upper: ${y} + ${m} + ${d} = ${totalUpper}; remainder ${totalUpper%8 || 8}. `+
+    `Lower and moving line: ${y} + ${m} + ${d} + ${h} = ${totalAll}; `+
+    `lower remainder ${totalAll%8 || 8}; moving line ${moving}.`;
+
+  document.getElementById("trigramText").textContent =
+    `Upper trigram: ${trigram[upperNo].name} (${trigram[upperNo].symbol}) · `+
+    `Lower trigram: ${trigram[lowerNo].name} (${trigram[lowerNo].symbol}).`;
+
+  document.getElementById("hexResults").innerHTML =
+    hexCard("Primary · 本卦",original)+
+    hexCard("Mutual · 互卦",mutual)+
+    hexCard("Changed · 变卦",changed);
+
+  document.getElementById("movingLineTitle").textContent =
+    `Line ${moving} · ${["初","二","三","四","五","上"][moving-1]}爻`;
+  document.getElementById("movingLineText").textContent =
+    `The ${moving}${moving===1?"st":moving===2?"nd":moving===3?"rd":"th"} line, counted from the bottom, changes from `+
+    `${original[moving-1] ? "Yang (阳)" : "Yin (阴)"} to `+
+    `${changed[moving-1] ? "Yang (阳)" : "Yin (阴)"}.`;
+
+  const pr = originalInfo.reading, mr = mutualInfo.reading, cr = changedInfo.reading;
+  document.getElementById("relationshipText").textContent =
+    `Consider the primary hexagram (${pr[0]}) as the starting situation, `+
+    `the mutual hexagram (${mr[0]}) as an inner or underlying dynamic, `+
+    `and the changed hexagram (${cr[0]}) as the transformed pattern. `+
+    `These are reflective prompts, not guaranteed predictions.`;
+
+  document.getElementById("meiResults").classList.remove("hidden");
+});
+</script>
+</body>
+</html>
